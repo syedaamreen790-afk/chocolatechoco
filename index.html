@@ -1,0 +1,1342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chocolate Bloom Physics & Crystallography Simulator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        cocoa: {
+                            950: '#140a07',
+                            900: '#1f100b',
+                            800: '#2d1811',
+                            700: '#3f2218',
+                            600: '#583123',
+                            500: '#784432',
+                            400: '#a3654e',
+                            300: '#c9937e',
+                            200: '#e3c3b6',
+                            100: '#f3e4de',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-stone-950 text-stone-100 font-sans antialiased min-h-screen flex flex-col selection:bg-amber-700 selection:text-white overflow-x-hidden">
+
+    <!-- Header -->
+    <header class="border-b border-stone-800/80 bg-stone-900/90 backdrop-blur-md sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-700 to-cocoa-900 border border-amber-500/30 flex items-center justify-center shadow-lg">
+                    <svg class="w-5 h-5 text-amber-200" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-base sm:text-lg font-semibold tracking-tight text-stone-100 flex items-center gap-2">
+                        Chocolate Bloom Lab
+                        <span class="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-950/80 text-amber-300 border border-amber-700/40">Crystallography</span>
+                    </h1>
+                    <p class="text-xs text-stone-400 hidden sm:block">Interactive Surface & Polymorphic Phase Transition Simulation</p>
+                </div>
+            </div>
+
+            <!-- View Mode Toggle -->
+            <div class="flex items-center bg-stone-950 p-1 rounded-xl border border-stone-800 shadow-inner">
+                <button id="btnViewMacro" class="px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all duration-200 bg-amber-700 text-white shadow-sm flex items-center gap-1.5">
+                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>
+                    Macro Surface
+                </button>
+                <button id="btnViewMicro" class="px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all duration-200 text-stone-400 hover:text-stone-200 flex items-center gap-1.5">
+                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" /></svg>
+                    Micro Cross-Section
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <!-- Left / Top Viewport: Interactive Canvas -->
+        <div class="lg:col-span-8 flex flex-col gap-4">
+            <div class="relative w-full aspect-[4/3] sm:aspect-[16/10] bg-stone-900 rounded-2xl border border-stone-800 shadow-2xl overflow-hidden group">
+                <canvas id="simCanvas" class="w-full h-full block cursor-crosshair"></canvas>
+                
+                <!-- Top-Left Live Telemetry HUD -->
+                <div class="absolute top-3.5 left-3.5 flex flex-wrap gap-2 pointer-events-none">
+                    <div class="px-3 py-1.5 rounded-xl bg-stone-950/80 backdrop-blur-md border border-stone-800/90 text-xs font-mono flex items-center gap-2">
+                        <span id="statusDot" class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                        <span id="hudStateLabel" class="text-stone-200 font-medium">Tempered Gloss (Form V)</span>
+                    </div>
+                    <div class="px-3 py-1.5 rounded-xl bg-stone-950/80 backdrop-blur-md border border-stone-800/90 text-xs font-mono text-stone-300">
+                        Bloom Index: <span id="hudBloomPct" class="text-amber-400 font-semibold">0%</span>
+                    </div>
+                </div>
+
+                <!-- Top-Right Interactive Hint -->
+                <div class="absolute top-3.5 right-3.5 hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-stone-950/75 backdrop-blur-md border border-stone-800/80 text-[11px] text-stone-400 pointer-events-none">
+                    <svg class="w-3.5 h-3.5 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5M7.188 2.239l.777 2.897M5.136 7.965l-2.898-.777M13.95 4.05l-2.122 2.122m-5.657 5.656l-2.12 2.122" /></svg>
+                    Move cursor to inspect light scattering &amp; loupe
+                </div>
+
+                <!-- Bottom Overlay: Quick Action Bar -->
+                <div class="absolute bottom-3.5 left-3.5 right-3.5 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+                    <div class="pointer-events-auto flex items-center gap-2 bg-stone-950/85 backdrop-blur-md px-3 py-1.5 rounded-xl border border-stone-800">
+                        <button id="btnPlayPause" class="p-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white transition" title="Play/Pause Time Progression">
+                            <svg id="iconPause" class="w-4 h-4 hidden" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zM7 8a1 1 0 012 0v4a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v4a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd" /></svg>
+                            <svg id="iconPlay" class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd" /></svg>
+                        </button>
+                        <span class="text-xs text-stone-300 font-medium pr-1">Auto-Simulate Time</span>
+                        <button id="btnReset" class="px-2.5 py-1 rounded-lg bg-stone-800 hover:bg-stone-700 text-xs text-stone-200 border border-stone-700 transition">
+                            Reset Sample
+                        </button>
+                    </div>
+
+                    <div class="pointer-events-auto flex items-center gap-2 bg-stone-950/85 backdrop-blur-md px-3 py-1.5 rounded-xl border border-stone-800 text-xs text-stone-300">
+                        <label class="flex items-center gap-2 cursor-pointer select-none">
+                            <input type="checkbox" id="chkLoupe" checked class="accent-amber-500 rounded cursor-pointer">
+                            <span>Optical Loupe (4x)</span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Scientific Mechanism Card (Dynamic based on active mode) -->
+            <div class="bg-stone-900/90 border border-stone-800 rounded-2xl p-4 sm:p-5 shadow-lg">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                    <h2 id="scienceTitle" class="text-sm sm:text-base font-semibold text-amber-200 flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                        Well-Tempered Dark Chocolate (&beta; Form V Polymorph)
+                    </h2>
+                    <span id="scienceBadge" class="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-stone-800 text-stone-300 border border-stone-700">
+                        Melting Point: ~33.8°C (92.8°F)
+                    </span>
+                </div>
+                <p id="scienceBody" class="text-xs sm:text-sm text-stone-300 leading-relaxed">
+                    Properly tempered dark chocolate locks cocoa butter triglycerides into dense, uniform <strong>&beta;(V) crystals</strong>. This tightly packed matrix creates a smooth, mirror-like surface that reflects light specularly, gives a sharp acoustic snap, and prevents liquid lipid migration.
+                </p>
+                <div id="scienceMetrics" class="mt-3 pt-3 border-t border-stone-800/80 grid grid-cols-3 gap-3 text-xs">
+                    <div class="bg-stone-950/60 p-2.5 rounded-xl border border-stone-800/60">
+                        <span class="text-stone-500 block text-[11px]">Surface Light Reflection</span>
+                        <span id="metricReflection" class="font-mono font-medium text-emerald-400">Specular Gloss (94%)</span>
+                    </div>
+                    <div class="bg-stone-950/60 p-2.5 rounded-xl border border-stone-800/60">
+                        <span class="text-stone-500 block text-[11px]">Crystal Lattice</span>
+                        <span id="metricLattice" class="font-mono font-medium text-stone-200">Dense Triple-Chain Form V</span>
+                    </div>
+                    <div class="bg-stone-950/60 p-2.5 rounded-xl border border-stone-800/60">
+                        <span class="text-stone-500 block text-[11px]">Texture &amp; Snap</span>
+                        <span id="metricTexture" class="font-mono font-medium text-stone-200">Crisp Snap / Smooth Melt</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Sidebar: Controls & Presets -->
+        <div class="lg:col-span-4 flex flex-col gap-4">
+            
+            <!-- Bloom Mode Selector -->
+            <div class="bg-stone-900 border border-stone-800 rounded-2xl p-4 sm:p-5 shadow-lg">
+                <label class="block text-xs font-semibold uppercase tracking-wider text-stone-400 mb-3">
+                    1. Surface Condition / Bloom Type
+                </label>
+                <div class="grid grid-cols-1 gap-2">
+                    <button data-mode="tempered" class="mode-btn group text-left p-3 rounded-xl border transition-all duration-200 bg-amber-950/40 border-amber-500/60 shadow-sm">
+                        <div class="flex items-center justify-between">
+                            <span class="text-sm font-semibold text-stone-100">Tempered Sheen (Control)</span>
+                            <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-700/50">Form V</span>
+                        </div>
+                        <p class="text-xs text-stone-400 mt-1">Stable &beta;(V) cocoa butter matrix, glossy dark brown luster.</p>
+                    </button>
+
+                    <button data-mode="fat" class="mode-btn group text-left p-3 rounded-xl border transition-all duration-200 bg-stone-950/60 border-stone-800 hover:border-stone-700">
+                        <div class="flex items-center justify-between">
+                            <span class="text-sm font-semibold text-stone-100">Fat Bloom (Polymorphic)</span>
+                            <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-700/50">Form V &rarr; VI</span>
+                        </div>
+                        <p class="text-xs text-stone-400 mt-1">Thermal cycling melts lipids; cocoa butter migrates &amp; forms feathery Form VI needles.</p>
+                    </button>
+
+                    <button data-mode="sugar" class="mode-btn group text-left p-3 rounded-xl border transition-all duration-200 bg-stone-950/60 border-stone-800 hover:border-stone-700">
+                        <div class="flex items-center justify-between">
+                            <span class="text-sm font-semibold text-stone-100">Sugar Bloom (Moisture)</span>
+                            <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-sky-950 text-sky-300 border border-sky-700/50">Sucrose</span>
+                        </div>
+                        <p class="text-xs text-stone-400 mt-1">High humidity condensation dissolves surface sucrose; evaporation leaves gritty crystals.</p>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Environmental Parameters -->
+            <div class="bg-stone-900 border border-stone-800 rounded-2xl p-4 sm:p-5 shadow-lg flex flex-col gap-4">
+                <div class="flex items-center justify-between">
+                    <label class="text-xs font-semibold uppercase tracking-wider text-stone-400">
+                        2. Storage Environment
+                    </label>
+                    <span class="text-[11px] font-mono text-stone-500">Real-time Kinetics</span>
+                </div>
+
+                <!-- Temperature Slider -->
+                <div>
+                    <div class="flex justify-between text-xs mb-1.5">
+                        <span class="text-stone-300 font-medium flex items-center gap-1.5">
+                            <span class="w-2 h-2 rounded-full bg-rose-500"></span>
+                            Storage Temperature
+                        </span>
+                        <span id="valTemp" class="font-mono font-semibold text-rose-300">18.0°C (64.4°F)</span>
+                    </div>
+                    <input id="sliderTemp" type="range" min="4" max="36" step="0.5" value="18" class="w-full h-2 bg-stone-800 rounded-lg appearance-none cursor-pointer accent-rose-500">
+                    <div class="flex justify-between text-[10px] text-stone-500 font-mono mt-1">
+                        <span>4°C (Fridge)</span>
+                        <span>18°C (Ideal)</span>
+                        <span>28°C (Warm)</span>
+                        <span>36°C (Melt)</span>
+                    </div>
+                </div>
+
+                <!-- Relative Humidity Slider -->
+                <div>
+                    <div class="flex justify-between text-xs mb-1.5">
+                        <span class="text-stone-300 font-medium flex items-center gap-1.5">
+                            <span class="w-2 h-2 rounded-full bg-sky-400"></span>
+                            Relative Humidity (RH)
+                        </span>
+                        <span id="valHumidity" class="font-mono font-semibold text-sky-300">45% RH</span>
+                    </div>
+                    <input id="sliderHumidity" type="range" min="20" max="98" step="1" value="45" class="w-full h-2 bg-stone-800 rounded-lg appearance-none cursor-pointer accent-sky-400">
+                    <div class="flex justify-between text-[10px] text-stone-500 font-mono mt-1">
+                        <span>20% (Dry)</span>
+                        <span>50% (Ideal)</span>
+                        <span>75% (Dew Risk)</span>
+                        <span>98% (Wet)</span>
+                    </div>
+                </div>
+
+                <!-- Time Elapsed Slider -->
+                <div>
+                    <div class="flex justify-between text-xs mb-1.5">
+                        <span class="text-stone-300 font-medium flex items-center gap-1.5">
+                            <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                            Time Elapsed
+                        </span>
+                        <span id="valTime" class="font-mono font-semibold text-amber-300">0 Days</span>
+                    </div>
+                    <input id="sliderTime" type="range" min="0" max="100" step="0.5" value="0" class="w-full h-2 bg-stone-800 rounded-lg appearance-none cursor-pointer accent-amber-400">
+                    <div class="flex justify-between text-[10px] text-stone-500 font-mono mt-1">
+                        <span>Day 0</span>
+                        <span>15 Days</span>
+                        <span>30 Days</span>
+                        <span>60 Days</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Scenario Presets -->
+            <div class="bg-stone-900 border border-stone-800 rounded-2xl p-4 sm:p-5 shadow-lg">
+                <label class="block text-xs font-semibold uppercase tracking-wider text-stone-400 mb-2.5">
+                    3. Real-World Scenarios
+                </label>
+                <div class="grid grid-cols-2 gap-2 text-xs">
+                    <button id="presetIdeal" class="p-2.5 rounded-xl bg-stone-950 hover:bg-stone-800 border border-stone-800 text-left transition">
+                        <div class="font-medium text-emerald-300">Cellar Storage</div>
+                        <div class="text-[10px] text-stone-400 mt-0.5">18°C &bull; 45% RH &bull; 30d</div>
+                    </button>
+                    <button id="presetSummer" class="p-2.5 rounded-xl bg-stone-950 hover:bg-stone-800 border border-stone-800 text-left transition">
+                        <div class="font-medium text-amber-300">Warm Car / Sun</div>
+                        <div class="text-[10px] text-stone-400 mt-0.5">31°C &bull; 40% RH &bull; 42d</div>
+                    </button>
+                    <button id="presetFridge" class="p-2.5 rounded-xl bg-stone-950 hover:bg-stone-800 border border-stone-800 text-left transition">
+                        <div class="font-medium text-sky-300">Cold Fridge &rarr; Room</div>
+                        <div class="text-[10px] text-stone-400 mt-0.5">6°C &rarr; 88% RH &bull; 35d</div>
+                    </button>
+                    <button id="presetSevere" class="p-2.5 rounded-xl bg-stone-950 hover:bg-stone-800 border border-stone-800 text-left transition">
+                        <div class="font-medium text-rose-300">Severe Aged Bloom</div>
+                        <div class="text-[10px] text-stone-400 mt-0.5">29°C &bull; 55% RH &bull; 60d</div>
+                    </button>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <script>
+        /**
+         * Chocolate Bloom Physics & Crystallography Simulation
+         * Single-file HTML5 Canvas procedural rendering engine modeling:
+         * 1. Tempered Dark Chocolate (Form V Beta Polymorph) with specular micro-facets
+         * 2. Fat Bloom: Ostwald ripening & dendritic Form VI needle crystal migration through micro-fissures
+         * 3. Sugar Bloom: Hygroscopic dew droplet condensation, sucrose dissolution, and rough orthorhombic recrystallization
+         * 4. Toggleable Microscopic Cross-Section View illustrating subsurface crystal migration and light scattering
+         */
+
+        const canvas = document.getElementById('simCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Application State
+        const state = {
+            mode: 'tempered',       // 'tempered' | 'fat' | 'sugar'
+            view: 'macro',          // 'macro' | 'micro'
+            temp: 18.0,             // °C (4 to 36)
+            humidity: 45,           // % RH (20 to 98)
+            time: 0,                // 0 to 100 (represents 0 to 60 days)
+            isPlaying: false,
+            loupeEnabled: true,
+            mouse: { x: -1000, y: -1000, active: false },
+            bloomIntensity: 0,      // Computed 0.0 to 1.0 effective visual bloom
+            width: 800,
+            height: 500,
+            dpr: window.devicePixelRatio || 1
+        };
+
+        // Procedural Geometry Pools (Deterministic seeded generation for smooth scrubbing)
+        const seededRandom = (seed) => {
+            let x = Math.sin(seed * 12.9898 + 78.233) * 43758.5453;
+            return x - Math.floor(x);
+        };
+
+        // Pre-generated structural features on the chocolate bar
+        const dendrites = [];       // Fat bloom Form VI needle clusters
+        const fractures = [];       // Micro-cracks & pores acting as lipid migration conduits
+        const sugarClusters = [];   // Sugar bloom dissolved & recrystallized sucrose grains
+        const surfacePores = [];    // Sub-micron surface texture
+
+        function initProceduralStructures() {
+            dendrites.length = 0;
+            fractures.length = 0;
+            sugarClusters.length = 0;
+            surfacePores.length = 0;
+
+            // 1. Generate Micro-fractures & Capillary Pores (conduits for liquid triacylglycerols)
+            for (let i = 0; i < 42; i++) {
+                const startX = 0.14 + seededRandom(i * 3.1) * 0.72;
+                const startY = 0.16 + seededRandom(i * 7.3) * 0.68;
+                const segments = [];
+                let cx = startX;
+                let cy = startY;
+                let angle = seededRandom(i * 11.7) * Math.PI * 2;
+                const steps = 4 + Math.floor(seededRandom(i * 5.9) * 5);
+
+                for (let s = 0; s < steps; s++) {
+                    angle += (seededRandom(i * 19 + s) - 0.5) * 1.1;
+                    const len = 0.015 + seededRandom(i * 23 + s) * 0.025;
+                    cx += Math.cos(angle) * len;
+                    cy += Math.sin(angle) * len;
+                    segments.push({ x: cx, y: cy });
+                }
+
+                fractures.push({
+                    x: startX,
+                    y: startY,
+                    segments,
+                    threshold: seededRandom(i * 2.7) * 0.65
+                });
+            }
+
+            // 2. Generate Fat Bloom Dendritic Needle Clusters (Form VI Spherulites)
+            for (let i = 0; i < 165; i++) {
+                // Bias some clusters near fractures for realism
+                let bx, by;
+                if (i < 95 && fractures.length > 0) {
+                    const f = fractures[i % fractures.length];
+                    bx = f.x + (seededRandom(i * 4.1) - 0.5) * 0.08;
+                    by = f.y + (seededRandom(i * 8.3) - 0.5) * 0.08;
+                } else {
+                    bx = 0.12 + seededRandom(i * 13.7) * 0.76;
+                    by = 0.14 + seededRandom(i * 17.9) * 0.72;
+                }
+
+                // Keep within bar bounds
+                bx = Math.max(0.11, Math.min(0.89, bx));
+                by = Math.max(0.13, Math.min(0.87, by));
+
+                const branches = [];
+                const branchCount = 6 + Math.floor(seededRandom(i * 3.3) * 8);
+                for (let b = 0; b < branchCount; b++) {
+                    const baseAngle = (b / branchCount) * Math.PI * 2 + (seededRandom(i + b) - 0.5) * 0.4;
+                    const maxLen = 0.018 + seededRandom(i * 9 + b) * 0.036;
+                    const subBranches = [];
+                    const subCount = 2 + Math.floor(seededRandom(i * 5 + b) * 3);
+                    for (let sb = 0; sb < subCount; sb++) {
+                        subBranches.push({
+                            t: 0.35 + (sb / subCount) * 0.5,
+                            angleOffset: (sb % 2 === 0 ? 1 : -1) * (0.45 + seededRandom(i + b + sb) * 0.35),
+                            lenRatio: 0.3 + seededRandom(i * 2 + sb) * 0.35
+                        });
+                    }
+                    branches.push({ angle: baseAngle, maxLen, subBranches });
+                }
+
+                dendrites.push({
+                    x: bx,
+                    y: by,
+                    threshold: seededRandom(i * 1.9) * 0.85,
+                    maxRadius: 0.02 + seededRandom(i * 6.7) * 0.04,
+                    opacity: 0.55 + seededRandom(i * 4.9) * 0.4,
+                    branches
+                });
+            }
+
+            // 3. Generate Sugar Bloom Recrystallized Sucrose Grains & Condensation Rings
+            for (let i = 0; i < 480; i++) {
+                const sx = 0.11 + seededRandom(i * 5.1) * 0.78;
+                const sy = 0.13 + seededRandom(i * 9.7) * 0.74;
+                const vertices = [];
+                const sides = 5 + Math.floor(seededRandom(i * 3.7) * 4);
+                for (let v = 0; v < sides; v++) {
+                    const a = (v / sides) * Math.PI * 2;
+                    const r = 0.65 + seededRandom(i * 11 + v) * 0.55;
+                    vertices.push({ a, r });
+                }
+                sugarClusters.push({
+                    x: sx,
+                    y: sy,
+                    size: 1.5 + seededRandom(i * 7.1) * 4.2,
+                    threshold: seededRandom(i * 2.3) * 0.88,
+                    brightness: 215 + Math.floor(seededRandom(i * 13.1) * 40),
+                    hasWaterHalo: seededRandom(i * 17.3) > 0.65,
+                    vertices
+                });
+            }
+
+            // 4. Fine micro-texture for tempered cocoa surface
+            for (let i = 0; i < 600; i++) {
+                surfacePores.push({
+                    x: 0.1 + seededRandom(i * 2.1) * 0.8,
+                    y: 0.12 + seededRandom(i * 4.3) * 0.76,
+                    r: 0.4 + seededRandom(i * 6.1) * 1.1,
+                    alpha: 0.02 + seededRandom(i * 8.9) * 0.05
+                });
+            }
+        }
+
+        // Compute realistic physical bloom severity based on mode, temp, humidity, and time
+        function calculateBloomPhysics() {
+            const tNorm = state.time / 100; // 0 to 1 (0 to 60 days)
+            if (tNorm <= 0.005) {
+                state.bloomIntensity = 0;
+                return;
+            }
+
+            if (state.mode === 'tempered') {
+                // Well-tempered chocolate resists bloom unless temperature exceeds ~27°C for prolonged periods
+                const thermalStress = Math.max(0, (state.temp - 26.5) / 9.5);
+                const humidityStress = Math.max(0, (state.humidity - 78) / 20);
+                const combinedStress = Math.max(thermalStress * 0.85, humidityStress * 0.6);
+                state.bloomIntensity = Math.min(1, Math.pow(tNorm, 1.3) * combinedStress);
+            } else if (state.mode === 'fat') {
+                // Fat bloom accelerates sharply above 22°C (partial melting of lower-melting TAGs & Form V -> VI transition)
+                const tempFactor = state.temp < 16
+                    ? 0.25
+                    : 0.35 + Math.min(1.65, Math.pow((state.temp - 16) / 14, 1.25) * 1.4);
+                state.bloomIntensity = Math.min(1, Math.pow(tNorm, 0.85) * tempFactor);
+            } else if (state.mode === 'sugar') {
+                // Sugar bloom accelerates sharply above 65% RH (dew point condensation & hygroscopic sucrose dissolution)
+                const rhFactor = state.humidity < 55
+                    ? 0.2
+                    : 0.35 + Math.min(1.75, Math.pow((state.humidity - 55) / 35, 1.2) * 1.5);
+                state.bloomIntensity = Math.min(1, Math.pow(tNorm, 0.85) * rhFactor);
+            }
+        }
+
+        // Resize Canvas Responsively
+        function resizeCanvas() {
+            const rect = canvas.parentElement.getBoundingClientRect();
+            state.dpr = window.devicePixelRatio || 1;
+            state.width = rect.width;
+            state.height = rect.height;
+            canvas.width = Math.floor(rect.width * state.dpr);
+            canvas.height = Math.floor(rect.height * state.dpr);
+            ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+        }
+
+        // Draw Macro View: Sculpted Dark Chocolate Bar with Specular Sheen & Procedural Bloom
+        function drawMacroView(targetCtx, w, h, isLoupe = false) {
+            // Studio background gradient
+            const bgGrad = targetCtx.createRadialGradient(w * 0.5, h * 0.45, w * 0.05, w * 0.5, h * 0.5, w * 0.75);
+            bgGrad.addColorStop(0, '#261e1b');
+            bgGrad.addColorStop(1, '#0e0b0a');
+            targetCtx.fillStyle = bgGrad;
+            targetCtx.fillRect(0, 0, w, h);
+
+            // Chocolate Bar Geometry (3x2 molded segments with beveled edges)
+            const marginX = w * 0.10;
+            const marginY = h * 0.13;
+            const barW = w - marginX * 2;
+            const barH = h - marginY * 2;
+            const cornerR = Math.min(w, h) * 0.032;
+
+            // Drop shadow beneath chocolate bar
+            targetCtx.save();
+            targetCtx.shadowColor = 'rgba(0, 0, 0, 0.78)';
+            targetCtx.shadowBlur = 32;
+            targetCtx.shadowOffsetY = 16;
+            roundRectPath(targetCtx, marginX, marginY, barW, barH, cornerR);
+            targetCtx.fillStyle = '#1b0d09';
+            targetCtx.fill();
+            targetCtx.restore();
+
+            // Clip to chocolate bar silhouette
+            targetCtx.save();
+            roundRectPath(targetCtx, marginX, marginY, barW, barH, cornerR);
+            targetCtx.clip();
+
+            // Base Dark Chocolate Color (shifts subtly duller/greyer as bloom increases)
+            const bloom = state.bloomIntensity;
+            const effectiveType = state.mode === 'tempered'
+                ? (state.humidity > 78 && state.temp < 26 ? 'sugar' : 'fat')
+                : state.mode;
+
+            // Rich tempered dark chocolate base (#2c150e -> #3a1d14)
+            const baseGrad = targetCtx.createLinearGradient(marginX, marginY, marginX + barW, marginY + barH);
+            baseGrad.addColorStop(0, '#361a11');
+            baseGrad.addColorStop(0.5, '#29130c');
+            baseGrad.addColorStop(1, '#1d0c07');
+            targetCtx.fillStyle = baseGrad;
+            targetCtx.fillRect(marginX, marginY, barW, barH);
+
+            // Draw 3x2 Molded Chocolate Pips / Bevels
+            const cols = 3;
+            const rows = 2;
+            const pad = Math.min(barW, barH) * 0.028;
+            const cellW = (barW - pad * (cols + 1)) / cols;
+            const cellH = (barH - pad * (rows + 1)) / rows;
+            const bevel = Math.min(cellW, cellH) * 0.13;
+
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    const cx = marginX + pad + c * (cellW + pad);
+                    const cy = marginY + pad + r * (cellH + pad);
+
+                    // Outer recessed groove
+                    targetCtx.fillStyle = 'rgba(12, 5, 3, 0.55)';
+                    roundRectPath(targetCtx, cx - 2, cy - 2, cellW + 4, cellH + 4, 8);
+                    targetCtx.fill();
+
+                    // Top bevel highlight (reduced when bloom scatters light)
+                    const bevelHighlight = Math.max(0.03, 0.18 * (1 - bloom * 0.85));
+                    const pipGrad = targetCtx.createLinearGradient(cx, cy, cx + cellW, cy + cellH);
+                    pipGrad.addColorStop(0, `rgba(115, 62, 44, ${bevelHighlight})`);
+                    pipGrad.addColorStop(0.5, 'rgba(42, 20, 13, 0.25)');
+                    pipGrad.addColorStop(1, 'rgba(10, 4, 2, 0.65)');
+                    targetCtx.fillStyle = pipGrad;
+                    roundRectPath(targetCtx, cx, cy, cellW, cellH, 6);
+                    targetCtx.fill();
+
+                    // Inner flat plateau of each chocolate square
+                    const innerGrad = targetCtx.createLinearGradient(cx + bevel, cy + bevel, cx + cellW - bevel, cy + cellH - bevel);
+                    innerGrad.addColorStop(0, '#341910');
+                    innerGrad.addColorStop(1, '#25100a');
+                    targetCtx.fillStyle = innerGrad;
+                    roundRectPath(targetCtx, cx + bevel, cy + bevel, cellW - bevel * 2, cellH - bevel * 2, 4);
+                    targetCtx.fill();
+
+                    // Subtle embossed cocoa bean emblem in center of each square
+                    targetCtx.save();
+                    targetCtx.translate(cx + cellW * 0.5, cy + cellH * 0.5);
+                    targetCtx.rotate(-0.45);
+                    targetCtx.strokeStyle = `rgba(92, 48, 34, ${0.28 * (1 - bloom * 0.6)})`;
+                    targetCtx.lineWidth = 1.4;
+                    targetCtx.beginPath();
+                    targetCtx.ellipse(0, 0, cellW * 0.12, cellH * 0.08, 0, 0, Math.PI * 2);
+                    targetCtx.stroke();
+                    targetCtx.beginPath();
+                    targetCtx.moveTo(-cellW * 0.09, 0);
+                    targetCtx.quadraticCurveTo(0, cellH * 0.03, cellW * 0.09, 0);
+                    targetCtx.stroke();
+                    targetCtx.restore();
+                }
+            }
+
+            // Fine surface micro-texture
+            for (let i = 0; i < surfacePores.length; i++) {
+                const p = surfacePores[i];
+                targetCtx.fillStyle = `rgba(18, 8, 5, ${p.alpha})`;
+                targetCtx.fillRect(p.x * w, p.y * h, p.r, p.r);
+            }
+
+            // Specular Tempered Sheen (interactive light reflection responding to mouse)
+            const lightX = state.mouse.active ? state.mouse.x : w * 0.36;
+            const lightY = state.mouse.active ? state.mouse.y : h * 0.32;
+            const glossStrength = Math.pow(1 - bloom, 1.6) * 0.34;
+
+            if (glossStrength > 0.01) {
+                const sheenGrad = targetCtx.createRadialGradient(
+                    lightX, lightY, 5,
+                    lightX, lightY, w * 0.42
+                );
+                sheenGrad.addColorStop(0, `rgba(255, 232, 214, ${glossStrength})`);
+                sheenGrad.addColorStop(0.35, `rgba(214, 158, 128, ${glossStrength * 0.45})`);
+                sheenGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+                targetCtx.fillStyle = sheenGrad;
+                targetCtx.fillRect(marginX, marginY, barW, barH);
+            }
+
+            // =========================================================================
+            // BLOOM LAYER RENDERING (Fat Bloom vs. Sugar Bloom)
+            // =========================================================================
+            if (bloom > 0.005) {
+                if (effectiveType === 'fat') {
+                    renderFatBloomLayer(targetCtx, w, h, marginX, marginY, barW, barH, bloom);
+                } else {
+                    renderSugarBloomLayer(targetCtx, w, h, marginX, marginY, barW, barH, bloom);
+                }
+            }
+
+            // Soft Melting Gloss Effect if Temp > 31°C
+            if (state.temp > 30.5) {
+                const meltFactor = Math.min(1, (state.temp - 30.5) / 5.5);
+                const meltGrad = targetCtx.createRadialGradient(
+                    w * 0.5, h * 0.5, barW * 0.1,
+                    w * 0.5, h * 0.5, barW * 0.65
+                );
+                meltGrad.addColorStop(0, `rgba(255, 215, 185, ${meltFactor * 0.16})`);
+                meltGrad.addColorStop(1, 'rgba(45, 20, 12, 0)');
+                targetCtx.fillStyle = meltGrad;
+                targetCtx.fillRect(marginX, marginY, barW, barH);
+            }
+
+            targetCtx.restore(); // End chocolate bar clip
+
+            // Crisp Outer Rim Catchlight
+            roundRectPath(targetCtx, marginX, marginY, barW, barH, cornerR);
+            targetCtx.strokeStyle = 'rgba(255, 215, 190, 0.12)';
+            targetCtx.lineWidth = 1.2;
+            targetCtx.stroke();
+        }
+
+        // Render Fat Bloom: Waxy greyish-white film + Micro-fractures + Form VI Dendritic Needles
+        function renderFatBloomLayer(targetCtx, w, h, marginX, marginY, barW, barH, bloom) {
+            // 1. Waxy diffused lipid film (streaky & mottled greyish-ivory veil)
+            targetCtx.save();
+            const filmAlpha = Math.pow(bloom, 0.9) * 0.54;
+            const filmGrad = targetCtx.createRadialGradient(
+                w * 0.48, h * 0.46, barW * 0.05,
+                w * 0.5, h * 0.5, barW * 0.65
+            );
+            filmGrad.addColorStop(0, `rgba(232, 224, 215, ${filmAlpha})`);
+            filmGrad.addColorStop(0.55, `rgba(214, 204, 194, ${filmAlpha * 0.85})`);
+            filmGrad.addColorStop(1, `rgba(195, 184, 174, ${filmAlpha * 0.65})`);
+            targetCtx.fillStyle = filmGrad;
+            targetCtx.fillRect(marginX, marginY, barW, barH);
+
+            // 2. Micro-fractures & Lipid Migration Conduits
+            targetCtx.lineCap = 'round';
+            for (let i = 0; i < fractures.length; i++) {
+                const f = fractures[i];
+                if (bloom < f.threshold * 0.6) continue;
+                const localProgress = Math.min(1, (bloom - f.threshold * 0.6) / 0.4);
+
+                targetCtx.beginPath();
+                targetCtx.moveTo(f.x * w, f.y * h);
+                for (let s = 0; s < f.segments.length; s++) {
+                    targetCtx.lineTo(f.segments[s].x * w, f.segments[s].y * h);
+                }
+                targetCtx.strokeStyle = `rgba(244, 238, 230, ${localProgress * 0.42})`;
+                targetCtx.lineWidth = 0.8 + localProgress * 0.9;
+                targetCtx.stroke();
+            }
+
+            // 3. Crystalline Form VI Dendritic Spherulites & Needle Clusters
+            for (let i = 0; i < dendrites.length; i++) {
+                const d = dendrites[i];
+                if (bloom <= d.threshold) continue;
+
+                const growth = Math.min(1, (bloom - d.threshold) / (1 - d.threshold + 0.15));
+                const cx = d.x * w;
+                const cy = d.y * h;
+
+                // Soft waxy halo around nucleating crystal
+                const haloR = d.maxRadius * w * growth * 0.95;
+                if (haloR > 1) {
+                    const halo = targetCtx.createRadialGradient(cx, cy, 0, cx, cy, haloR);
+                    halo.addColorStop(0, `rgba(246, 241, 234, ${growth * d.opacity * 0.52})`);
+                    halo.addColorStop(0.6, `rgba(232, 224, 214, ${growth * d.opacity * 0.24})`);
+                    halo.addColorStop(1, 'rgba(232, 224, 214, 0)');
+                    targetCtx.fillStyle = halo;
+                    targetCtx.beginPath();
+                    targetCtx.arc(cx, cy, haloR, 0, Math.PI * 2);
+                    targetCtx.fill();
+                }
+
+                // Feathery Form VI beta-needle branches
+                targetCtx.strokeStyle = `rgba(250, 246, 240, ${growth * d.opacity * 0.78})`;
+                targetCtx.lineWidth = 0.85;
+
+                for (let b = 0; b < d.branches.length; b++) {
+                    const br = d.branches[b];
+                    const len = br.maxLen * w * growth;
+                    const ex = cx + Math.cos(br.angle) * len;
+                    const ey = cy + Math.sin(br.angle) * len;
+
+                    targetCtx.beginPath();
+                    targetCtx.moveTo(cx, cy);
+                    targetCtx.lineTo(ex, ey);
+                    targetCtx.stroke();
+
+                    // Secondary dendritic needles
+                    if (growth > 0.35) {
+                        for (let sb = 0; sb < br.subBranches.length; sb++) {
+                            const sub = br.subBranches[sb];
+                            const sx = cx + Math.cos(br.angle) * (len * sub.t);
+                            const sy = cy + Math.sin(br.angle) * (len * sub.t);
+                            const subAngle = br.angle + sub.angleOffset;
+                            const subLen = len * sub.lenRatio * ((growth - 0.35) / 0.65);
+
+                            targetCtx.beginPath();
+                            targetCtx.moveTo(sx, sy);
+                            targetCtx.lineTo(sx + Math.cos(subAngle) * subLen, sy + Math.sin(subAngle) * subLen);
+                            targetCtx.stroke();
+                        }
+                    }
+                }
+            }
+            targetCtx.restore();
+        }
+
+        // Render Sugar Bloom: Matte chalky white crust + rough irregular orthorhombic sucrose crystals
+        function renderSugarBloomLayer(targetCtx, w, h, marginX, marginY, barW, barH, bloom) {
+            targetCtx.save();
+
+            // 1. Chalky matte haze from micro-roughness light scattering
+            const chalkAlpha = Math.pow(bloom, 0.85) * 0.48;
+            targetCtx.fillStyle = `rgba(238, 240, 244, ${chalkAlpha})`;
+            targetCtx.fillRect(marginX, marginY, barW, barH);
+
+            // 2. Recrystallized Sucrose Grains & Evaporated Dew Rings
+            for (let i = 0; i < sugarClusters.length; i++) {
+                const sc = sugarClusters[i];
+                if (bloom <= sc.threshold) continue;
+
+                const growth = Math.min(1, (bloom - sc.threshold) / (1 - sc.threshold + 0.12));
+                const cx = sc.x * w;
+                const cy = sc.y * h;
+                const radius = sc.size * (0.45 + growth * 0.75);
+
+                // Optional evaporated moisture condensation ring
+                if (sc.hasWaterHalo && growth > 0.3) {
+                    targetCtx.strokeStyle = `rgba(225, 232, 240, ${growth * 0.28})`;
+                    targetCtx.lineWidth = 0.8;
+                    targetCtx.beginPath();
+                    targetCtx.arc(cx, cy, radius * 2.1, 0, Math.PI * 2);
+                    targetCtx.stroke();
+                }
+
+                // Faceted crystalline sucrose grain
+                targetCtx.beginPath();
+                for (let v = 0; v < sc.vertices.length; v++) {
+                    const vert = sc.vertices[v];
+                    const vx = cx + Math.cos(vert.a) * radius * vert.r;
+                    const vy = cy + Math.sin(vert.a) * radius * vert.r;
+                    if (v === 0) targetCtx.moveTo(vx, vy);
+                    else targetCtx.lineTo(vx, vy);
+                }
+                targetCtx.closePath();
+
+                const bVal = sc.brightness;
+                targetCtx.fillStyle = `rgba(${bVal}, ${bVal + 2}, ${Math.min(255, bVal + 6)}, ${0.45 + growth * 0.5})`;
+                targetCtx.fill();
+
+                // Sharp crystalline facet highlight
+                targetCtx.strokeStyle = `rgba(255, 255, 255, ${growth * 0.65})`;
+                targetCtx.lineWidth = 0.6;
+                targetCtx.stroke();
+            }
+
+            targetCtx.restore();
+        }
+
+        // Draw Microscopic Cross-Section View (Subsurface Crystallography & Light Ray Diagram)
+        function drawMicroView(targetCtx, w, h) {
+            // Dark lab microscope backdrop
+            targetCtx.fillStyle = '#0c0a09';
+            targetCtx.fillRect(0, 0, w, h);
+
+            // Subtle scientific grid
+            targetCtx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
+            targetCtx.lineWidth = 1;
+            const gridStep = 32;
+            for (let x = 0; x < w; x += gridStep) {
+                targetCtx.beginPath();
+                targetCtx.moveTo(x, 0);
+                targetCtx.lineTo(x, h);
+                targetCtx.stroke();
+            }
+            for (let y = 0; y < h; y += gridStep) {
+                targetCtx.beginPath();
+                targetCtx.moveTo(0, y);
+                targetCtx.lineTo(w, y);
+                targetCtx.stroke();
+            }
+
+            const bloom = state.bloomIntensity;
+            const effectiveType = state.mode === 'tempered'
+                ? (state.humidity > 78 && state.temp < 26 ? 'sugar' : 'fat')
+                : state.mode;
+
+            const surfaceY = h * 0.44;
+            const bulkH = h - surfaceY;
+
+            // 1. Air / Headspace Zone (Top)
+            const airGrad = targetCtx.createLinearGradient(0, 0, 0, surfaceY);
+            if (effectiveType === 'sugar' && state.humidity > 60) {
+                airGrad.addColorStop(0, '#0c1926');
+                airGrad.addColorStop(1, '#162838');
+            } else {
+                airGrad.addColorStop(0, '#171412');
+                airGrad.addColorStop(1, '#241e1b');
+            }
+            targetCtx.fillStyle = airGrad;
+            targetCtx.fillRect(0, 0, w, surfaceY);
+
+            // 2. Bulk Chocolate Matrix (Bottom)
+            const bulkGrad = targetCtx.createLinearGradient(0, surfaceY, 0, h);
+            bulkGrad.addColorStop(0, '#361a11');
+            bulkGrad.addColorStop(0.25, '#29130c');
+            bulkGrad.addColorStop(1, '#160905');
+            targetCtx.fillStyle = bulkGrad;
+            targetCtx.fillRect(0, surfaceY, w, bulkH);
+
+            // Subsurface Matrix Components (Cocoa Solids, Sucrose Particles, Cocoa Butter Triglycerides)
+            const cols = 14;
+            const rows = 6;
+            const cellW = w / cols;
+            const cellH = bulkH / rows;
+
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    const idx = r * cols + c;
+                    const px = (c + 0.5) * cellW + (seededRandom(idx * 3.1) - 0.5) * cellW * 0.45;
+                    const py = surfaceY + (r + 0.55) * cellH + (seededRandom(idx * 5.7) - 0.5) * cellH * 0.35;
+
+                    if (idx % 3 === 0) {
+                        // Cocoa solid particle (dark irregular polyphenol/fiber cluster)
+                        targetCtx.fillStyle = '#1b0b07';
+                        targetCtx.beginPath();
+                        targetCtx.ellipse(px, py, 14, 9, seededRandom(idx) * Math.PI, 0, Math.PI * 2);
+                        targetCtx.fill();
+                        targetCtx.strokeStyle = 'rgba(120, 68, 50, 0.25)';
+                        targetCtx.lineWidth = 1;
+                        targetCtx.stroke();
+                    } else if (idx % 3 === 1) {
+                        // Embedded Sucrose Crystal (translucent white prism)
+                        const dissolved = effectiveType === 'sugar' && r === 0 && bloom > 0.2;
+                        targetCtx.save();
+                        targetCtx.translate(px, py);
+                        targetCtx.rotate(seededRandom(idx * 2.2) * Math.PI);
+                        targetCtx.fillStyle = dissolved
+                            ? 'rgba(125, 211, 252, 0.25)'
+                            : 'rgba(241, 245, 249, 0.22)';
+                        targetCtx.strokeStyle = dissolved
+                            ? 'rgba(56, 189, 248, 0.6)'
+                            : 'rgba(255, 255, 255, 0.35)';
+                        targetCtx.lineWidth = 1;
+                        targetCtx.fillRect(-9, -7, 18, 14);
+                        targetCtx.strokeRect(-9, -7, 18, 14);
+                        targetCtx.restore();
+                    } else {
+                        // Cocoa Butter Crystal Matrix (Ordered Form V vs. Larger Form VI needles)
+                        const isFormVI = effectiveType === 'fat' && bloom > 0.25;
+                        targetCtx.strokeStyle = isFormVI
+                            ? 'rgba(251, 191, 36, 0.55)'
+                            : 'rgba(217, 119, 6, 0.35)';
+                        targetCtx.lineWidth = isFormVI ? 1.8 : 1.2;
+                        targetCtx.beginPath();
+                        if (isFormVI) {
+                            // Larger elongated needle-like Form VI lamellae
+                            targetCtx.moveTo(px - 14, py + 5);
+                            targetCtx.lineTo(px + 14, py - 5);
+                            targetCtx.moveTo(px - 10, py - 6);
+                            targetCtx.lineTo(px + 10, py + 6);
+                        } else {
+                            // Tightly packed uniform Form V beta-crystals
+                            targetCtx.rect(px - 7, py - 4, 14, 8);
+                        }
+                        targetCtx.stroke();
+                    }
+                }
+            }
+
+            // 3. Surface Layer & Bloom Morphology in Cross-Section
+            if (bloom <= 0.05) {
+                // Smooth tempered surface interface
+                targetCtx.strokeStyle = '#d97706';
+                targetCtx.lineWidth = 2.5;
+                targetCtx.beginPath();
+                targetCtx.moveTo(0, surfaceY);
+                targetCtx.lineTo(w, surfaceY);
+                targetCtx.stroke();
+            } else if (effectiveType === 'fat') {
+                // Capillary migration channels + Form VI needle crystals erupting at surface
+                const channelCount = 7;
+                for (let i = 0; i < channelCount; i++) {
+                    const cx = w * (0.14 + (i / (channelCount - 1)) * 0.72);
+                    // Liquid lipid capillary pore rising through matrix
+                    const poreGrad = targetCtx.createLinearGradient(cx, surfaceY + bulkH * 0.65, cx, surfaceY);
+                    poreGrad.addColorStop(0, 'rgba(245, 158, 11, 0)');
+                    poreGrad.addColorStop(1, `rgba(253, 224, 71, ${bloom * 0.75})`);
+                    targetCtx.strokeStyle = poreGrad;
+                    targetCtx.lineWidth = 2.5 + bloom * 2.5;
+                    targetCtx.beginPath();
+                    targetCtx.moveTo(cx + Math.sin(i * 3) * 18, surfaceY + bulkH * 0.65);
+                    targetCtx.quadraticCurveTo(cx - Math.cos(i * 2) * 14, surfaceY + bulkH * 0.3, cx, surfaceY);
+                    targetCtx.stroke();
+
+                    // Upward-migrating lipid arrow
+                    if (bloom > 0.2) {
+                        drawArrow(targetCtx, cx, surfaceY + 46, cx, surfaceY + 12, 'rgba(253, 224, 71, 0.85)');
+                    }
+
+                    // Surface Form VI spiky needle clusters protruding into air
+                    const needleCount = Math.floor(4 + bloom * 7);
+                    const maxNeedleH = 14 + bloom * 34;
+                    for (let n = 0; n < needleCount; n++) {
+                        const angle = -Math.PI * 0.85 + (n / (needleCount - 1)) * Math.PI * 0.7;
+                        const nLen = maxNeedleH * (0.55 + seededRandom(i * 11 + n) * 0.55);
+                        targetCtx.strokeStyle = 'rgba(250, 245, 235, 0.92)';
+                        targetCtx.lineWidth = 1.6;
+                        targetCtx.beginPath();
+                        targetCtx.moveTo(cx, surfaceY);
+                        targetCtx.lineTo(cx + Math.cos(angle) * nLen, surfaceY + Math.sin(angle) * nLen);
+                        targetCtx.stroke();
+                    }
+                }
+            } else {
+                // Sugar Bloom Cross-Section: Moisture film + Jagged Recrystallized Sucrose Crust
+                // Thin residual moisture film
+                targetCtx.fillStyle = `rgba(56, 189, 248, ${Math.max(0.12, (state.humidity / 100) * 0.35)})`;
+                targetCtx.fillRect(0, surfaceY - 5, w, 6);
+
+                // Jagged irregular sucrose crystals protruding above surface
+                targetCtx.fillStyle = 'rgba(241, 245, 249, 0.9)';
+                targetCtx.strokeStyle = '#ffffff';
+                targetCtx.lineWidth = 1.2;
+                const step = 18;
+                for (let x = 20; x < w - 20; x += step) {
+                    const seed = seededRandom(x * 0.37);
+                    if (seed > (1 - bloom * 0.95)) {
+                        const cH = (8 + seed * 26) * bloom;
+                        const cW = 9 + seededRandom(x * 0.71) * 9;
+                        targetCtx.beginPath();
+                        targetCtx.moveTo(x - cW * 0.5, surfaceY);
+                        targetCtx.lineTo(x - cW * 0.25, surfaceY - cH * 0.85);
+                        targetCtx.lineTo(x + cW * 0.15, surfaceY - cH);
+                        targetCtx.lineTo(x + cW * 0.5, surfaceY);
+                        targetCtx.closePath();
+                        targetCtx.fill();
+                        targetCtx.stroke();
+                    }
+                }
+            }
+
+            // 4. Incident & Reflected Light Rays Diagram (Explaining Gloss vs. Matte Grey Appearance)
+            const rayOriginX = w * 0.22;
+            const rayOriginY = surfaceY * 0.22;
+            const hitX = w * 0.42;
+            const hitY = surfaceY - (bloom * 8);
+
+            // Incident beam
+            drawArrow(targetCtx, rayOriginX, rayOriginY, hitX, hitY, '#fbbf24', 2.2);
+            targetCtx.fillStyle = '#fde68a';
+            targetCtx.font = '500 11px Inter, sans-serif';
+            targetCtx.fillText('Incident Light', rayOriginX - 18, rayOriginY - 8);
+
+            if (bloom < 0.25) {
+                // Specular reflection (mirror-like gloss)
+                drawArrow(targetCtx, hitX, hitY, hitX + (hitX - rayOriginX), rayOriginY, '#34d399', 2.2);
+                targetCtx.fillStyle = '#6ee7b7';
+                targetCtx.fillText('Specular Reflection (Glossy)', hitX + (hitX - rayOriginX) - 55, rayOriginY - 8);
+            } else {
+                // Diffuse multi-angle scattering (causes white/grey bloom appearance to human eye)
+                const scatterAngles = [-2.4, -1.9, -1.5, -1.1, -0.7];
+                scatterAngles.forEach((ang, idx) => {
+                    const sLen = 65 + (idx % 2) * 20;
+                    drawArrow(
+                        targetCtx,
+                        hitX,
+                        hitY,
+                        hitX + Math.cos(ang) * sLen,
+                        hitY + Math.sin(ang) * sLen,
+                        'rgba(248, 250, 252, 0.8)',
+                        1.6
+                    );
+                });
+                targetCtx.fillStyle = '#f8fafc';
+                targetCtx.fillText('Diffuse Light Scattering (White/Grey Haze)', hitX - 45, surfaceY * 0.22);
+            }
+
+            // Scientific Labels Overlay
+            targetCtx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+            targetCtx.font = '600 11px JetBrains Mono, monospace';
+            targetCtx.fillText('AIR / HEADSPACE INTERFACE', 16, 26);
+            targetCtx.fillText('SUBSURFACE CHOCOLATE MATRIX (COCOA SOLIDS + TRIGLYCERIDES)', 16, surfaceY + 22);
+        }
+
+        // Draw Optical Magnifying Loupe (4x Zoom around cursor in Macro View)
+        function drawOpticalLoupe() {
+            if (!state.loupeEnabled || !state.mouse.active || state.view !== 'macro') return;
+
+            const mx = state.mouse.x;
+            const my = state.mouse.y;
+            const radius = Math.min(state.width, state.height) * 0.16;
+            const zoom = 2.8;
+
+            ctx.save();
+            // Outer shadow
+            ctx.beginPath();
+            ctx.arc(mx, my, radius, 0, Math.PI * 2);
+            ctx.shadowColor = 'rgba(0, 0, 0, 0.85)';
+            ctx.shadowBlur = 20;
+            ctx.fillStyle = '#140a07';
+            ctx.fill();
+
+            // Clip inside loupe circle
+            ctx.clip();
+
+            // Transform canvas to render zoomed view centered on cursor
+            ctx.translate(mx, my);
+            ctx.scale(zoom, zoom);
+            ctx.translate(-mx, -my);
+
+            drawMacroView(ctx, state.width, state.height, true);
+
+            // Restore transform for loupe bezel & crosshair
+            ctx.restore();
+
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(mx, my, radius, 0, Math.PI * 2);
+            ctx.strokeStyle = 'rgba(251, 191, 36, 0.75)';
+            ctx.lineWidth = 2.5;
+            ctx.stroke();
+
+            // Inner reticle tick marks
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(mx - 10, my);
+            ctx.lineTo(mx + 10, my);
+            ctx.moveTo(mx, my - 10);
+            ctx.lineTo(mx, my + 10);
+            ctx.stroke();
+
+            // Loupe Label Pill
+            ctx.fillStyle = 'rgba(12, 10, 9, 0.85)';
+            roundRectPath(ctx, mx - 38, my + radius + 8, 76, 20, 6);
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(251, 191, 36, 0.4)';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+
+            ctx.fillStyle = '#fde68a';
+            ctx.font = '500 10px JetBrains Mono, monospace';
+            ctx.textAlign = 'center';
+            ctx.fillText('4x OPTICAL', mx, my + radius + 21);
+            ctx.restore();
+        }
+
+        // Helper: Rounded Rectangle Path
+        function roundRectPath(context, x, y, width, height, radius) {
+            context.beginPath();
+            context.moveTo(x + radius, y);
+            context.lineTo(x + width - radius, y);
+            context.quadraticCurveTo(x + width, y, x + width, y + radius);
+            context.lineTo(x + width, y + height - radius);
+            context.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+            context.lineTo(x + radius, y + height);
+            context.quadraticCurveTo(x, y + height, x, y + height - radius);
+            context.lineTo(x, y + radius);
+            context.quadraticCurveTo(x, y, x + radius, y);
+            context.closePath();
+        }
+
+        // Helper: Vector Arrow
+        function drawArrow(context, fromX, fromY, toX, toY, color, lineWidth = 1.8) {
+            const headLen = 8;
+            const angle = Math.atan2(toY - fromY, toX - fromX);
+            context.save();
+            context.strokeStyle = color;
+            context.fillStyle = color;
+            context.lineWidth = lineWidth;
+            context.beginPath();
+            context.moveTo(fromX, fromY);
+            context.lineTo(toX, toY);
+            context.stroke();
+
+            context.beginPath();
+            context.moveTo(toX, toY);
+            context.lineTo(toX - headLen * Math.cos(angle - Math.PI / 6), toY - headLen * Math.sin(angle - Math.PI / 6));
+            context.lineTo(toX - headLen * Math.cos(angle + Math.PI / 6), toY - headLen * Math.sin(angle + Math.PI / 6));
+            context.closePath();
+            context.fill();
+            context.restore();
+        }
+
+        // Update UI Telemetry & Scientific Explanations
+        function updateUI() {
+            const bloomPct = Math.round(state.bloomIntensity * 100);
+            document.getElementById('hudBloomPct').textContent = `${bloomPct}%`;
+
+            const tempF = (state.temp * 9 / 5 + 32).toFixed(1);
+            document.getElementById('valTemp').textContent = `${state.temp.toFixed(1)}°C (${tempF}°F)`;
+            document.getElementById('valHumidity').textContent = `${state.humidity}% RH`;
+            const days = Math.round((state.time / 100) * 60);
+            document.getElementById('valTime').textContent = `${days} Day${days === 1 ? '' : 's'}`;
+
+            const statusDot = document.getElementById('statusDot');
+            const hudStateLabel = document.getElementById('hudStateLabel');
+            const scienceTitle = document.getElementById('scienceTitle');
+            const scienceBadge = document.getElementById('scienceBadge');
+            const scienceBody = document.getElementById('scienceBody');
+            const metricReflection = document.getElementById('metricReflection');
+            const metricLattice = document.getElementById('metricLattice');
+            const metricTexture = document.getElementById('metricTexture');
+
+            const effectiveType = state.mode === 'tempered'
+                ? (state.humidity > 78 && state.temp < 26 ? 'sugar' : 'fat')
+                : state.mode;
+
+            if (bloomPct < 8) {
+                statusDot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+                hudStateLabel.textContent = 'Tempered Gloss (Form V)';
+                scienceTitle.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span> Well-Tempered Dark Chocolate (&beta; Form V Polymorph)`;
+                scienceBadge.textContent = 'Melting Point: ~33.8°C (92.8°F)';
+                scienceBody.innerHTML = `Properly tempered dark chocolate locks cocoa butter triglycerides into dense, uniform <strong>&beta;(V) crystals</strong>. This tightly packed matrix creates a smooth, mirror-like surface that reflects light specularly, gives a sharp acoustic snap, and prevents liquid lipid migration.`;
+                metricReflection.textContent = `Specular Gloss (${100 - bloomPct}%)`;
+                metricReflection.className = 'font-mono font-medium text-emerald-400';
+                metricLattice.textContent = 'Dense Triple-Chain Form V';
+                metricTexture.textContent = 'Crisp Snap / Smooth Melt';
+            } else if (effectiveType === 'fat') {
+                statusDot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse';
+                hudStateLabel.textContent = bloomPct > 55 ? 'Severe Fat Bloom (Form VI)' : 'Early Fat Bloom Migration';
+                scienceTitle.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400"></span> Fat Bloom: Polymorphic Transition (&beta; Form V &rarr; &beta; Form VI)`;
+                scienceBadge.textContent = 'Form VI Melting Point: ~36.3°C';
+                scienceBody.innerHTML = `Thermal fluctuations partially melt lower-melting cocoa butter triacylglycerols (POP, POS). Liquid fat migrates via capillary action through micro-fractures to the surface and recrystallizes into large, feathery <strong>&beta;(VI) needle dendrites</strong> that scatter incident light into a waxy greyish-white haze.`;
+                metricReflection.textContent = `Diffuse Scattering (${bloomPct}%)`;
+                metricReflection.className = 'font-mono font-medium text-amber-400';
+                metricLattice.textContent = 'Spherulitic Form VI Needles';
+                metricTexture.textContent = 'Soft / Crumbly / Waxy Mouthfeel';
+            } else {
+                statusDot.className = 'w-2 h-2 rounded-full bg-sky-400 animate-pulse';
+                hudStateLabel.textContent = bloomPct > 55 ? 'Heavy Sugar Bloom Crust' : 'Hygroscopic Sugar Bloom';
+                scienceTitle.innerHTML = `<span class="w-2 h-2 rounded-full bg-sky-400"></span> Sugar Bloom: Moisture Condensation &amp; Sucrose Recrystallization`;
+                scienceBadge.textContent = 'Hygroscopic Threshold: >75% RH';
+                scienceBody.innerHTML = `When relative humidity exceeds the dew point (or cold chocolate enters warm humid air), microscopic water droplets condense on the surface and dissolve amorphous/crystalline <strong>sucrose</strong>. As moisture evaporates, sugar recrystallizes into coarse, irregular orthorhombic crystals forming a rough, chalky crust.`;
+                metricReflection.textContent = `Matte Chalk Scatter (${bloomPct}%)`;
+                metricReflection.className = 'font-mono font-medium text-sky-400';
+                metricLattice.textContent = 'Coarse Orthorhombic Sucrose';
+                metricTexture.textContent = 'Gritty / Sandy / Dry Surface';
+            }
+        }
+
+        // Main Render & Simulation Loop
+        let lastTimestamp = 0;
+        function animate(timestamp) {
+            const dt = (timestamp - lastTimestamp) / 1000;
+            lastTimestamp = timestamp;
+
+            if (state.isPlaying && dt < 0.2) {
+                state.time = Math.min(100, state.time + dt * 10);
+                document.getElementById('sliderTime').value = state.time;
+                if (state.time >= 100) {
+                    togglePlayPause(false);
+                }
+            }
+
+            calculateBloomPhysics();
+            updateUI();
+
+            if (state.view === 'macro') {
+                drawMacroView(ctx, state.width, state.height, false);
+                drawOpticalLoupe();
+            } else {
+                drawMicroView(ctx, state.width, state.height);
+            }
+
+            requestAnimationFrame(animate);
+        }
+
+        // Event Listeners & Controls Binding
+        function togglePlayPause(forceState) {
+            state.isPlaying = typeof forceState === 'boolean' ? forceState : !state.isPlaying;
+            document.getElementById('iconPlay').classList.toggle('hidden', state.isPlaying);
+            document.getElementById('iconPause').classList.toggle('hidden', !state.isPlaying);
+        }
+
+        function setBloomMode(newMode) {
+            state.mode = newMode;
+            document.querySelectorAll('.mode-btn').forEach(btn => {
+                const isSelected = btn.dataset.mode === newMode;
+                if (isSelected) {
+                    btn.className = 'mode-btn group text-left p-3 rounded-xl border transition-all duration-200 bg-amber-950/40 border-amber-500/60 shadow-sm';
+                } else {
+                    btn.className = 'mode-btn group text-left p-3 rounded-xl border transition-all duration-200 bg-stone-950/60 border-stone-800 hover:border-stone-700';
+                }
+            });
+
+            // Adjust default helpful sliders if user switches modes at day 0
+            if (newMode === 'fat' && state.temp < 24) {
+                state.temp = 28.5;
+                document.getElementById('sliderTemp').value = state.temp;
+                if (state.time === 0) {
+                    state.time = 45;
+                    document.getElementById('sliderTime').value = state.time;
+                }
+            } else if (newMode === 'sugar' && state.humidity < 70) {
+                state.humidity = 86;
+                document.getElementById('sliderHumidity').value = state.humidity;
+                if (state.time === 0) {
+                    state.time = 45;
+                    document.getElementById('sliderTime').value = state.time;
+                }
+            } else if (newMode === 'tempered') {
+                state.temp = 18.0;
+                state.humidity = 45;
+                document.getElementById('sliderTemp').value = state.temp;
+                document.getElementById('sliderHumidity').value = state.humidity;
+            }
+        }
+
+        function setViewMode(newView) {
+            state.view = newView;
+            const btnMacro = document.getElementById('btnViewMacro');
+            const btnMicro = document.getElementById('btnViewMicro');
+            if (newView === 'macro') {
+                btnMacro.className = 'px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all duration-200 bg-amber-700 text-white shadow-sm flex items-center gap-1.5';
+                btnMicro.className = 'px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all duration-200 text-stone-400 hover:text-stone-200 flex items-center gap-1.5';
+            } else {
+                btnMicro.className = 'px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all duration-200 bg-amber-700 text-white shadow-sm flex items-center gap-1.5';
+                btnMacro.className = 'px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all duration-200 text-stone-400 hover:text-stone-200 flex items-center gap-1.5';
+            }
+        }
+
+        // Bind DOM Events
+        document.querySelectorAll('.mode-btn').forEach(btn => {
+            btn.addEventListener('click', () => setBloomMode(btn.dataset.mode));
+        });
+
+        document.getElementById('btnViewMacro').addEventListener('click', () => setViewMode('macro'));
+        document.getElementById('btnViewMicro').addEventListener('click', () => setViewMode('micro'));
+
+        document.getElementById('sliderTemp').addEventListener('input', (e) => {
+            state.temp = parseFloat(e.target.value);
+        });
+
+        document.getElementById('sliderHumidity').addEventListener('input', (e) => {
+            state.humidity = parseInt(e.target.value, 10);
+        });
+
+        document.getElementById('sliderTime').addEventListener('input', (e) => {
+            state.time = parseFloat(e.target.value);
+        });
+
+        document.getElementById('btnPlayPause').addEventListener('click', () => {
+            if (state.time >= 100 && !state.isPlaying) {
+                state.time = 0;
+                document.getElementById('sliderTime').value = 0;
+            }
+            togglePlayPause();
+        });
+
+        document.getElementById('btnReset').addEventListener('click', () => {
+            togglePlayPause(false);
+            state.time = 0;
+            document.getElementById('sliderTime').value = 0;
+        });
+
+        document.getElementById('chkLoupe').addEventListener('change', (e) => {
+            state.loupeEnabled = e.target.checked;
+        });
+
+        // Presets
+        document.getElementById('presetIdeal').addEventListener('click', () => {
+            togglePlayPause(false);
+            setBloomMode('tempered');
+            state.temp = 18.0;
+            state.humidity = 45;
+            state.time = 50;
+            syncSliders();
+        });
+
+        document.getElementById('presetSummer').addEventListener('click', () => {
+            togglePlayPause(false);
+            setBloomMode('fat');
+            state.temp = 31.0;
+            state.humidity = 40;
+            state.time = 70;
+            syncSliders();
+        });
+
+        document.getElementById('presetFridge').addEventListener('click', () => {
+            togglePlayPause(false);
+            setBloomMode('sugar');
+            state.temp = 14.0;
+            state.humidity = 88;
+            state.time = 60;
+            syncSliders();
+        });
+
+        document.getElementById('presetSevere').addEventListener('click', () => {
+            togglePlayPause(false);
+            setBloomMode('fat');
+            state.temp = 29.5;
+            state.humidity = 55;
+            state.time = 100;
+            syncSliders();
+        });
+
+        function syncSliders() {
+            document.getElementById('sliderTemp').value = state.temp;
+            document.getElementById('sliderHumidity').value = state.humidity;
+            document.getElementById('sliderTime').value = state.time;
+        }
+
+        // Pointer / Touch tracking for specular light reflection & optical loupe
+        function updatePointerPos(clientX, clientY) {
+            const rect = canvas.getBoundingClientRect();
+            state.mouse.x = clientX - rect.left;
+            state.mouse.y = clientY - rect.top;
+            state.mouse.active = true;
+        }
+
+        canvas.addEventListener('mousemove', (e) => updatePointerPos(e.clientX, e.clientY));
+        canvas.addEventListener('mouseleave', () => { state.mouse.active = false; });
+        canvas.addEventListener('touchstart', (e) => {
+            if (e.touches.length > 0) {
+                updatePointerPos(e.touches[0].clientX, e.touches[0].clientY);
+            }
+        }, { passive: true });
+        canvas.addEventListener('touchmove', (e) => {
+            if (e.touches.length > 0) {
+                updatePointerPos(e.touches[0].clientX, e.touches[0].clientY);
+            }
+        }, { passive: true });
+        canvas.addEventListener('touchend', () => { state.mouse.active = false; });
+
+        window.addEventListener('resize', resizeCanvas);
+
+        // Initialize on Window Load
+        window.onload = function () {
+            initProceduralStructures();
+            resizeCanvas();
+            // Start with a subtle demonstration of fat bloom progression ready to inspect
+            setBloomMode('fat');
+            state.time = 35;
+            syncSliders();
+            requestAnimationFrame(animate);
+        };
+    </script>
+</body>
+</html>
